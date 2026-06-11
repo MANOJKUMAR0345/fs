@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+    body {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        color: #333333;
+        line-height: 1.6;
+        margin: 40px;
+    }
+    h1 {
+        font-family: 'Segoe UI Semibold', Arial, sans-serif;
+        color: #0F4C81;
+        font-size: 26pt;
+        border-bottom: 2px solid #0F4C81;
+        padding-bottom: 8px;
+        margin-top: 0;
+    }
+    h2 {
+        font-family: 'Segoe UI Semibold', Arial, sans-serif;
+        color: #2F6997;
+        font-size: 18pt;
+        margin-top: 24pt;
+        margin-bottom: 12pt;
+    }
+    h3 {
+        font-family: 'Segoe UI Semibold', Arial, sans-serif;
+        color: #4A7A96;
+        font-size: 14pt;
+        margin-top: 16pt;
+        margin-bottom: 8pt;
+    }
+    p {
+        font-size: 11pt;
+        margin-bottom: 12pt;
+    }
+    ol, ul {
+        font-size: 11pt;
+        margin-bottom: 12pt;
+        padding-left: 20px;
+    }
+    li {
+        margin-bottom: 6pt;
+    }
+    code {
+        font-family: 'Consolas', 'Courier New', monospace;
+        background-color: #F4F4F4;
+        padding: 2px 4px;
+        font-size: 10pt;
+        border-radius: 3px;
+    }
+    pre {
+        font-family: 'Consolas', 'Courier New', monospace;
+        background-color: #F8F9FA;
+        border-left: 4px solid #0F4C81;
+        padding: 12px;
+        font-size: 9.5pt;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+        margin-bottom: 16pt;
+    }
+    table {
+        border-collapse: collapse;
+        width: 100%;
+        margin-bottom: 16pt;
+    }
+    th, td {
+        border: 1px solid #DDDDDD;
+        padding: 8px 12px;
+        text-align: left;
+        font-size: 10.5pt;
+    }
+    th {
+        background-color: #0F4C81;
+        color: white;
+        font-weight: bold;
+    }
+    .note-box {
+        background-color: #EBF3F9;
+        border-left: 4px solid #2F6997;
+        padding: 12px;
+        margin-bottom: 16pt;
+        font-size: 10.5pt;
+        border-radius: 0 4px 4px 0;
+    }
+</style>
+</head>
+<body>
+
+<h1>AWS EC2 Fullstack Deployment Guide</h1>
+<p>This guide provides a comprehensive walkthrough for deploying the React + FastAPI + MySQL full-stack project to an AWS EC2 instance (Ubuntu 22.04 LTS).</p>
+
+<h2>Method 1: Manual Deployment Step-by-Step</h2>
+
+<h3>Step 1: Launch an AWS EC2 Instance</h3>
+<ol>
+    <li>Log in to your <strong>AWS Management Console</strong>.</li>
+    <li>Navigate to <strong>EC2 Dashboard</strong> and click <strong>Launch Instance</strong>.</li>
+    <li>Choose <strong>Ubuntu 22.04 LTS</strong> as the Amazon Machine Image (AMI).</li>
+    <li>Select instance type <code>t2.micro</code> (Free Tier Eligible).</li>
+    <li>Generate and download a new Key Pair <code>UbuntuKeypair.pem</code>.</li>
+</ol>
+
+<h3>Step 2: Configure Security Group (Firewall)</h3>
+<p>Add the following Inbound rules to allow traffic to your servers:</p>
+<table>
+    <thead>
+        <tr>
+            <th>Type</th>
+            <th>Protocol</th>
+            <th>Port Range</th>
+            <th>Source</th>
+            <th>Description</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td>SSH</td>
+            <td>TCP</td>
+            <td>22</td>
+            <td>My IP</td>
+            <td>For secure server access and CLI administration</td>
+        </tr>
+        <tr>
+            <td>HTTP</td>
+            <td>TCP</td>
+            <td>80</td>
+            <td>Anywhere (0.0.0.0/0)</td>
+            <td>To serve the React Frontend client</td>
+        </tr>
+        <tr>
+            <td>HTTPS</td>
+            <td>TCP</td>
+            <td>443</td>
+            <td>Anywhere (0.0.0.0/0)</td>
+            <td>For SSL secured frontend client (optional)</td>
+        </tr>
+    </tbody>
+</table>
+
+<h3>Step 3: Connect to your EC2 Instance</h3>
+<p>Open a terminal on your local machine and run:</p>
+<pre>ssh -i "path/to/UbuntuKeypair.pem" ubuntu@&lt;YOUR_EC2_PUBLIC_IP&gt;</pre>
+
+<h3>Step 4: Install System Dependencies</h3>
+<p>Run these commands inside the EC2 terminal to update packages and install Nginx, Python 3, MySQL Server, and NodeJS:</p>
+<pre>sudo apt update && sudo apt upgrade -y
+
+# Install Nginx Web Server
+sudo apt install nginx -y
+
+# Install Python and venv
+sudo apt install python3-pip python3-venv -y
+
+# Install MySQL Server
+sudo apt install mysql-server -y
+
+# Install NodeJS v20 & NPM (to build frontend)
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+sudo apt install -y nodejs</pre>
+
+<h3>Step 5: Configure the MySQL Database</h3>
+<p>Access the local MySQL database server and set up the database and users:</p>
+<pre>sudo mysql</pre>
+<p>Execute the following SQL queries:</p>
+<pre>CREATE DATABASE companydb;
+
+CREATE USER 'stacklyuser'@'localhost' IDENTIFIED BY 'Stackly@123';
+GRANT ALL PRIVILEGES ON companydb.* TO 'stacklyuser'@'localhost';
+FLUSH PRIVILEGES;
+
+USE companydb;
+CREATE TABLE users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    role VARCHAR(255) NOT NULL
+);
+
+INSERT INTO users (name, email, role) VALUES 
+('Manoj', 'manoj@gmail.com', 'Developer'),
+('Nikesh', 'nikesh@gmail.com', 'Product Manager'),
+('Kishore', 'kishore@gmail.com', 'Designer');
+
+EXIT;</pre>
+
+<h3>Step 6: Deploy & Configure the FastAPI Backend</h3>
+<ol>
+    <li>Clone the project repository to your EC2 instance:
+        <pre>cd /home/ubuntu
+git clone &lt;YOUR_GIT_REPOSITORY_URL&gt; fullstack-project
+cd fullstack-project/backend</pre>
+    </li>
+    <li>Initialize the virtual environment and install backend requirements:
+        <pre>python3 -m venv venv
+source venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+deactivate</pre>
+    </li>
+    <li>Create a systemd service file so the backend runs continuously in the background:
+        <pre>sudo nano /etc/systemd/system/fastapi.service</pre>
+    </li>
+    <li>Paste this configuration and save:
+        <pre>[Unit]
+Description=FastAPI Application Backend
+After=network.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/fullstack-project/backend
+ExecStart=/home/ubuntu/fullstack-project/backend/venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000
+Restart=always
+
+[Install]
+WantedBy=multi-user.target</pre>
+    </li>
+    <li>Start and enable the service:
+        <pre>sudo systemctl daemon-reload
+sudo systemctl start fastapi
+sudo systemctl enable fastapi</pre>
+    </li>
+</ol>
+
+<h3>Step 7: Deploy & Build the React Frontend</h3>
+<pre>cd /home/ubuntu/fullstack-project/frontend
+npm install
+npm run build</pre>
+<p>This creates optimized static files in <code>/home/ubuntu/fullstack-project/frontend/dist</code>.</p>
+
+<h3>Step 8: Configure Nginx as a Reverse Proxy</h3>
+<ol>
+    <li>Open the default Nginx configuration file:
+        <pre>sudo nano /etc/nginx/sites-available/default</pre>
+    </li>
+    <li>Replace the entire content with this block:
+        <pre>server {
+    listen 80;
+    server_name _;
+
+    # Frontend (React production assets)
+    root /home/ubuntu/fullstack-project/frontend/dist;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Backend Proxy (FastAPI)
+    location /api/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}</pre>
+    </li>
+    <li>Test and reload Nginx:
+        <pre>sudo nginx -t
+sudo systemctl restart nginx</pre>
+    </li>
+</ol>
+
+<hr>
+
+<h2>Method 2: Automated Deployment via Jenkins CI/CD Pipeline</h2>
+<p>If you have a Jenkins server running, you can automate this using the pre-existing <code>Jenkinsfile</code>:</p>
+<ol>
+    <li>Configure the <strong>Jenkins environment variables</strong> in your <code>Jenkinsfile</code>:
+        <ul>
+            <li><code>EC2_HOST</code>: Public IP address of your EC2 instance.</li>
+            <li><code>SSH_KEY</code>: The path to the downloaded private key <code>.pem</code> file on the Jenkins server.</li>
+        </ul>
+    </li>
+    <li>Create a <strong>Pipeline Job</strong> in Jenkins pointing to your Github repository.</li>
+    <li>Click <strong>Build Now</strong>. Jenkins will checkout the code, install node/python dependencies, upload all static assets, and restart the Nginx and FastAPI services automatically.</li>
+</ol>
+
+</body>
+</html>
